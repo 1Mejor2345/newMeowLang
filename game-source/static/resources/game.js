@@ -76,6 +76,43 @@
     dialog.showModal();
   }
 
+  // --- Collapsible Left Creator Picks Sidebar ---
+  function initPicksSidebar() {
+    const shell = document.getElementById('workspace-shell');
+    const toggleBtn = document.getElementById('picks-toggle-btn');
+    const panel = document.getElementById('picks-panel');
+    if (!shell || !toggleBtn || !panel) return;
+
+    const applyState = (isOpen, persist) => {
+      shell.classList.toggle('is-picks-collapsed', !isOpen);
+      toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      panel.hidden = !isOpen;
+      if (persist) {
+        try {
+          localStorage.setItem('meow_picks_open', isOpen ? '1' : '0');
+        } catch {
+          /* ignore storage restrictions */
+        }
+      }
+    };
+
+    let saved = null;
+    try {
+      saved = localStorage.getItem('meow_picks_open');
+    } catch {
+      saved = null;
+    }
+
+    const narrowMobile = window.matchMedia('(max-width: 959px)').matches;
+    const defaultOpen = saved !== null ? saved === '1' : !(narrowMobile && Boolean(cfg.videoId));
+    applyState(defaultOpen, false);
+
+    toggleBtn.addEventListener('click', () => {
+      const nextOpen = toggleBtn.getAttribute('aria-expanded') !== 'true';
+      applyState(nextOpen, true);
+    });
+  }
+
   // --- Password visibility toggle (accessible) ---
   function initPasswordToggles() {
     document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
@@ -834,6 +871,7 @@
   // --- Init ---
   document.addEventListener('DOMContentLoaded', () => {
     initDialogs();
+    initPicksSidebar();
     initPasswordToggles();
 
     // Prevent double-submit on videos that require slower audio extraction

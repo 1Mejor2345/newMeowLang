@@ -1099,13 +1099,71 @@ def _build_transcript_entries(raw_data, video_id, lang, zh_script):
         final_list.append(entry)
     return final_list
 
+CHROME_EXTENSION_GUIDE_URL = "https://github.com/1Mejor2345/newMeowLang/tree/main/chrome-extension"
+CHROME_WEB_STORE_URL = ""
+
+CURATED_PICKS = {
+    'en': [
+        {'id': 'arj7oStGLkU', 'title': 'Inside the Mind of a Master Procrastinator', 'channel': 'TED', 'views': '62M+ views'},
+        {'id': 'eIho2S0ZahI', 'title': 'How to Speak So That People Want to Listen', 'channel': 'TED', 'views': '52M+ views'},
+        {'id': 'zQGOcOUBi6s', 'title': 'The Immune System Explained', 'channel': 'Kurzgesagt', 'views': '54M+ views'},
+        {'id': 'arJLy3hX1E8', 'title': 'The Psychology of Narcissism', 'channel': 'TED-Ed', 'views': '16M+ views'},
+        {'id': 'X1L1Hd3xfrU', 'title': 'How Reading Changes Your Brain', 'channel': 'BBC World Service', 'views': '6.9M+ views'},
+    ],
+    'es': [
+        {'id': '_IugzPwpsyY', 'title': 'Por qué algunas personas superan el trauma', 'channel': 'Aprendemos Juntos', 'views': '26M+ vistas'},
+        {'id': 'TjqrualxgkI', 'title': 'Por qué tus emociones afectan a tu cuerpo', 'channel': 'Aprendemos Juntos', 'views': '26M+ vistas'},
+        {'id': 'FJNcyvjV304', 'title': 'Conflicto entre israelíes y palestinos', 'channel': 'BBC News Mundo', 'views': '19M+ vistas'},
+        {'id': 's7OfMG7ccPE', 'title': '¿Qué pasa en tu cerebro al aprender idiomas?', 'channel': 'CuriosaMente', 'views': '4.8M+ vistas'},
+        {'id': 'JwghZEmvmb8', 'title': 'Cómo cambia tu cerebro al hablar idiomas', 'channel': 'BBC News Mundo', 'views': '4.2M+ vistas'},
+    ],
+    'fr': [
+        {'id': 'aXvB_SJlsu8', 'title': 'Histoire géopolitique sur cartes (750 av. J.-C.)', 'channel': 'Histoire Géo', 'views': '6.2M+ vues'},
+        {'id': 'RVB3PBPxMWg', 'title': 'Mieux apprendre & étudier (neurosciences)', 'channel': 'ScienceEtonnante', 'views': '2.5M+ vues'},
+        {'id': 'vo51V7kG6Xc', 'title': 'Histoire moderne du pétrole sur cartes', 'channel': 'Histoire Géo', 'views': '2.5M+ vues'},
+        {'id': '1nbrg-KVSAQ', 'title': 'Le Maroc des rois : quel avenir ?', 'channel': 'ARTE · Dessous des Cartes', 'views': '1.7M+ vues'},
+        {'id': 'EsrDF98FsUk', 'title': '4 tests psychologiques indispensables', 'channel': 'Fouloscopie', 'views': '1.7M+ vues'},
+    ],
+    'zh': [
+        {'id': 'uiJ4zibW8_M', 'title': '需要重新認識的「情緒反應」', 'channel': 'TEDxTaipei', 'views': '3.0M+ 次觀看'},
+        {'id': 'IltoID66BV0', 'title': '一小時略懂量子力學', 'channel': 'PanSci 泛科學', 'views': '2.5M+ 次觀看'},
+        {'id': 'snZ811wvjjw', 'title': '如何不讓人生留下遺憾？', 'channel': 'TEDxTaipei', 'views': '1.9M+ 次觀看'},
+        {'id': 'TQ2C6Tkdr6o', 'title': '為何台灣稱霸半導體產業？', 'channel': 'PanSci 泛科學', 'views': '1.8M+ 次觀看'},
+        {'id': 'CbBckLRun50', 'title': '破解各種睡眠迷思（哇賽心理學）', 'channel': '志祺七七', 'views': '心理學精選'},
+    ],
+}
+
+def _render_lang_page(lang, zh_script, **kwargs):
+    """Render a language page with curated creator recommendations and extension links attached."""
+    ctx = {
+        'transcript': [],
+        'transcript_source': None,
+        'video_id': None,
+        'current_index': 0,
+        'lang': lang,
+        'zh_script': zh_script,
+        'logged_in_user': session.get('user'),
+        'transcript_error': None,
+        'curated_picks': CURATED_PICKS.get(lang, CURATED_PICKS['en']),
+        'chrome_store_url': CHROME_WEB_STORE_URL,
+        'chrome_guide_url': CHROME_EXTENSION_GUIDE_URL,
+    }
+    ctx.update(kwargs)
+    return render_template(f'index-{lang}.html', **ctx)
+
 def _render_video_page(lang, video_id, zh_script):
     """Render the practice studio for a YouTube video ID or show a localized error."""
     raw_data, source_tag, err_kind = get_transcript(video_id, lang)
     if raw_data:
         final_list = _build_transcript_entries(raw_data, video_id, lang, zh_script)
         if final_list:
-            return render_template(f'index-{lang}.html', transcript=final_list, transcript_source=source_tag, video_id=video_id, current_index=0, lang=lang, zh_script=zh_script, logged_in_user=session.get('user'), transcript_error=None)
+            return _render_lang_page(
+                lang,
+                zh_script,
+                transcript=final_list,
+                transcript_source=source_tag,
+                video_id=video_id,
+            )
     error_by_kind = {
         'rate_limited': {
             'en': 'YouTube temporarily blocked captions from this server IP and no synced lyrics fallback was found for this video. Try another video or song.',
@@ -1127,7 +1185,7 @@ def _render_video_page(lang, video_id, zh_script):
         }
     }
     msg = error_by_kind.get(err_kind or 'not_found', error_by_kind['not_found'])[lang]
-    return render_template(f'index-{lang}.html', transcript=[], transcript_source=None, video_id=None, current_index=0, lang=lang, zh_script=zh_script, logged_in_user=session.get('user'), transcript_error=msg)
+    return _render_lang_page(lang, zh_script, transcript_error=msg)
 
 def _extract_video_id_param(raw_value):
     raw = (raw_value or '').strip()
@@ -1196,7 +1254,7 @@ def language_index(lang):
     video_id = _extract_video_id_param(request.args.get('video'))
     if video_id:
         return _render_video_page(lang, video_id, zh_script)
-    return render_template(f'index-{lang}.html', transcript=[], transcript_source=None, video_id=None, current_index=0, lang=lang, zh_script=zh_script, logged_in_user=session.get('user'), transcript_error=None)
+    return _render_lang_page(lang, zh_script)
 
 @app.route('/transcript/<lang>', methods=['POST'])
 def transcript(lang):
@@ -1212,7 +1270,43 @@ def transcript(lang):
         'fr': 'Veuillez entrer un lien YouTube valide.',
         'zh': '请输入有效的 YouTube 视频链接。'
     }
-    return render_template(f'index-{lang}.html', transcript=[], transcript_source=None, video_id=None, current_index=0, lang=lang, zh_script=zh_script, logged_in_user=session.get('user'), transcript_error=invalid_messages[lang]), 400
+    return _render_lang_page(lang, zh_script, transcript_error=invalid_messages[lang]), 400
+
+@app.route('/download/chrome-extension.zip')
+def download_chrome_extension():
+    """Serve the ready-to-load MeowLang Chrome extension archive directly from static/downloads."""
+    dl_dir = os.path.join(app.static_folder, 'downloads')
+    return send_from_directory(dl_dir, 'meowlang-chrome-extension.zip', as_attachment=True)
+
+@app.route('/privacy')
+def privacy_policy():
+    """Serve a live privacy policy page for the MeowLang web app and Chrome Web Store listing."""
+    html = """<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy | Meow Lang</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <main class="page-main" style="max-inline-size: 760px;">
+    <article class="panel-card">
+      <h1 class="section-heading">Privacy Policy — MeowLang Chrome Extension &amp; Web App</h1>
+      <p class="lead-note">Last updated: December 3, 2026</p>
+      <h2 class="sub-heading">What Data Is Processed</h2>
+      <p>When you explicitly click <strong>Practicar en MeowLang</strong> inside the Chrome extension on a YouTube video tab, the extension reads the active YouTube video ID and available caption lines from that page and sends them to the MeowLang server so your practice studio can open with synced lines.</p>
+      <h2 class="sub-heading">Local Storage</h2>
+      <p>The extension stores your chosen practice language, Chinese character script preference, and destination server setting locally inside your browser using <code>chrome.storage.local</code>.</p>
+      <h2 class="sub-heading">Data Sharing &amp; Tracking</h2>
+      <p>We do not sell personal data, track browsing history across websites, serve ads, or share user data with third parties. Captions imported via the extension are cached only to power the MeowLang practice player.</p>
+      <h2 class="sub-heading">Contact</h2>
+      <p>Questions: <a href="mailto:joseluispaladinessanchez@gmail.com">joseluispaladinessanchez@gmail.com</a> &middot; <a href="/">Back to MeowLang</a></p>
+    </article>
+  </main>
+</body>
+</html>"""
+    return Response(html, mimetype='text/html')
 
 @app.route('/favicon.ico')
 def favicon():
@@ -1231,7 +1325,7 @@ def health_check():
 def sitemap():
     today = datetime.datetime.now().strftime('%Y-%m-%d')
     sitemap_xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    for path in ['', 'login', 'leaderboard', 'transcript/es', 'transcript/en', 'transcript/fr', 'transcript/zh']:
+    for path in ['', 'login', 'leaderboard', 'privacy', 'transcript/es', 'transcript/en', 'transcript/fr', 'transcript/zh']:
         sitemap_xml += f'  <url><loc>{request.url_root}{path}</loc><lastmod>{today}</lastmod></url>\n'
     sitemap_xml += '</urlset>'
     return Response(sitemap_xml, mimetype='application/xml')
