@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>MeowLang — Practicar desde YouTube</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="ext-header">
+    <img src="../icons/icon-48.png" alt="" width="28" height="28">
+    <div>
+      <h1>MeowLang</h1>
+      <p class="ext-subtitle">De YouTube directo a practicar</p>
+    </div>
+  </header>
+
+  <main class="ext-main">
+    <section class="video-card" aria-label="Video actual">
+      <p id="video-badge" class="video-badge">Detectando pestaña...</p>
+      <p id="video-title" class="video-title"></p>
+    </section>
+
+    <form id="practice-form" novalidate>
+      <fieldset class="lang-fieldset">
+        <legend>Idioma que quieres practicar</legend>
+        <div class="lang-grid">
+          <label class="lang-option" for="lang-en">
+            <input type="radio" id="lang-en" name="lang" value="en" checked>
+            <span>English</span>
+          </label>
+          <label class="lang-option" for="lang-es">
+            <input type="radio" id="lang-es" name="lang" value="es">
+            <span>Español</span>
+          </label>
+          <label class="lang-option" for="lang-fr">
+            <input type="radio" id="lang-fr" name="lang" value="fr">
+            <span>Français</span>
+          </label>
+          <label class="lang-option" for="lang-zh">
+            <input type="radio" id="lang-zh" name="lang" value="zh">
+            <span>中文 (Chino)</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset id="zh-script-box" class="script-fieldset" hidden>
+        <legend>Escritura en chino</legend>
+        <div class="script-row">
+          <label class="script-option" for="script-hans">
+            <input type="radio" id="script-hans" name="script" value="hans" checked>
+            <span>简体 (Simplificado)</span>
+          </label>
+          <label class="script-option" for="script-hant">
+            <input type="radio" id="script-hant" name="script" value="hant">
+            <span>繁體 (Tradicional)</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <button type="submit" id="practice-btn" class="primary-btn">
+        Practicar en MeowLang
+      </button>
+    </form>
+
+    <p id="status-msg" class="status-box" role="status" aria-live="polite" hidden></p>
+
+    <details class="server-details">
+      <summary>Servidor de destino</summary>
+      <div class="server-options">
+        <label class="server-option" for="srv-prod">
+          <input type="radio" id="srv-prod" name="serverBase" value="https://meow-lang.vercel.app" checked>
+          <span>Web oficial (meow-lang.vercel.app)</span>
+        </label>
+        <label class="server-option" for="srv-local">
+          <input type="radio" id="srv-local" name="serverBase" value="http://127.0.0.1:5000">
+          <span>Servidor local (127.0.0.1:5000)</span>
+        </label>
+      </div>
+    </details>
+  </main>
+
+  <script src="popup.js"></script>
+</body>
+</html>

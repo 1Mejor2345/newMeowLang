@@ -1078,67 +1078,134 @@ def to_pinyin_line(text):
     joined = re.sub(r'\s+', ' ', ' '.join(tokens)).strip()
     return re.sub(r'\s+([，。！？；：、,.!?;:])', r'\1', joined)
 
+def _build_transcript_entries(raw_data, video_id, lang, zh_script):
+    """Format normalized transcript segments for template rendering."""
+    final_list = []
+    for raw_item in raw_data:
+        txt = raw_item.get('text', '').strip()
+        if not txt:
+            continue
+        entry = {
+            'start': raw_item.get('start', 0),
+            'duration': raw_item.get('duration', 3),
+            'video_url': f"https://www.youtube.com/embed/{video_id}?start={int(raw_item.get('start', 0))}",
+            'text': txt
+        }
+        if lang == 'zh':
+            entry['text_hans'] = zhconv.convert(txt, 'zh-cn')
+            entry['text_hant'] = zhconv.convert(txt, 'zh-tw')
+            entry['text'] = entry['text_hant'] if zh_script == 'hant' else entry['text_hans']
+            entry['pinyin'] = to_pinyin_line(entry['text_hans'])
+        final_list.append(entry)
+    return final_list
+
+def _render_video_page(lang, video_id, zh_script):
+    """Render the practice studio for a YouTube video ID or show a localized error."""
+    raw_data, source_tag, err_kind = get_transcript(video_id, lang)
+    if raw_data:
+        final_list = _build_transcript_entries(raw_data, video_id, lang, zh_script)
+        if final_list:
+            return render_template(f'index-{lang}.html', transcript=final_list, transcript_source=source_tag, video_id=video_id, current_index=0, lang=lang, zh_script=zh_script, logged_in_user=session.get('user'), transcript_error=None)
+    error_by_kind = {
+        'rate_limited': {
+            'en': 'YouTube temporarily blocked captions from this server IP and no synced lyrics fallback was found for this video. Try another video or song.',
+            'es': 'YouTube bloqueó temporalmente los subtítulos desde la IP del servidor y este video no tuvo letras sincronizadas de respaldo. Prueba otra canción o video.',
+            'fr': 'YouTube a temporairement bloqué les sous-titres depuis l\'IP du serveur et aucune parole synchronisée n\'a été trouvée. Essayez une autre vidéo ou chanson.',
+            'zh': 'YouTube 暂时限制了服务器 IP 的字幕请求，且该视频未找到同步歌词备份，请尝试其他歌曲或视频。'
+        },
+        'disabled': {
+            'en': 'No subtitles or speech could be extracted for this video. Try another captioned video or music track.',
+            'es': 'No se encontraron subtítulos ni voz clara en este video. Prueba con otro video o canción.',
+            'fr': 'Aucun sous-titre ni dialogue exploitable trouvé pour cette vidéo.',
+            'zh': '未能提取到该视频的字幕或清晰人声，请换一个视频或歌曲重试。'
+        },
+        'not_found': {
+            'en': 'No transcript is available for this video. Try another captioned YouTube video.',
+            'es': 'No hay transcripción disponible para este video. Prueba con otro video de YouTube.',
+            'fr': 'Aucune transcription disponible pour cette vidéo. Essayez une autre vidéo YouTube.',
+            'zh': '该视频暂无可用字幕，请尝试其他 YouTube 视频。'
+        }
+    }
+    msg = error_by_kind.get(err_kind or 'not_found', error_by_kind['not_found'])[lang]
+    return render_template(f'index-{lang}.html', transcript=[], transcript_source=None, video_id=None, current_index=0, lang=lang, zh_script=zh_script, logged_in_user=session.get('user'), transcript_error=msg)
+
+def _extract_video_id_param(raw_value):
+    raw = (raw_value or '').strip()
+    if re.fullmatch(r'[a-zA-Z0-9_-]{11}', raw):
+        return raw
+    return get_video_id_from_url(raw)
+
+def _cors_json(payload, status=200):
+    resp = jsonify(payload)
+    resp.status_code = status
+    resp.headers['Access-Control-Allow-Origin'] = '*'
+    resp.headers['Access-Control-Allow-Methods'] = 'POST, OPTIONS'
+    resp.headers['Access-Control-Allow-Headers'] = 'Content-Type'
+    return resp
+
+@app.route('/api/extension/import', methods=['POST', 'OPTIONS'])
+def import_extension_transcript():
+    """Accept browser-extracted YouTube captions from the Chrome extension, cache in DB, and return the play URL."""
+    if request.method == 'OPTIONS':
+        return _cors_json({'ok': True}, 204)
+
+    data = request.get_json(silent=True) or {}
+    video_id = _extract_video_id_param(data.get('video_id') or data.get('video_url'))
+    lang = (data.get('lang') or 'en').split('-')[0].strip().lower()
+    if not video_id:
+        return _cors_json({'ok': False, 'error': 'Invalid video_id'}, 400)
+    if lang not in SUPPORTED_LANGS:
+        return _cors_json({'ok': False, 'error': 'Unsupported language'}, 400)
+
+    raw_items = data.get('items')
+    if not isinstance(raw_items, list) or not raw_items:
+        return _cors_json({'ok': False, 'error': 'No transcript lines provided'}, 400)
+
+    sanitized = []
+    for item in raw_items[:4000]:
+        if not isinstance(item, dict):
+            continue
+        txt = str(item.get('text', '') or '').strip()
+        if not txt:
+            continue
+        try:
+            start = max(0.0, float(item.get('start', 0) or 0))
+            duration = max(0.2, min(60.0, float(item.get('duration', 2.5) or 2.5)))
+        except (TypeError, ValueError):
+            continue
+        sanitized.append({'text': txt, 'start': start, 'duration': duration})
+
+    merged = normalize_and_merge_segments(sanitized, lang)
+    if not merged:
+        return _cors_json({'ok': False, 'error': 'No usable captions found'}, 400)
+
+    _save_cached_transcript(video_id, lang, 'CC', merged)
+    zh_script = 'hant' if data.get('script') == 'hant' else 'hans'
+    play_url = f"/{lang}?video={video_id}" + (f"&script={zh_script}" if lang == 'zh' and zh_script == 'hant' else "")
+    return _cors_json({'ok': True, 'video_id': video_id, 'lang': lang, 'count': len(merged), 'play_url': play_url})
+
 @app.route('/')
 def index():
-    return render_template('index-en.html', transcript=[], transcript_source=None, video_id=None, current_index=0, lang='en', zh_script='hans', logged_in_user=session.get('user'), transcript_error=None)
+    return language_index('en')
 
 @app.route('/<lang>')
 def language_index(lang):
     if lang not in SUPPORTED_LANGS:
         lang = 'en'
-    return render_template(f'index-{lang}.html', transcript=[], transcript_source=None, video_id=None, current_index=0, lang=lang, zh_script=_get_zh_script(), logged_in_user=session.get('user'), transcript_error=None)
+    zh_script = _get_zh_script()
+    video_id = _extract_video_id_param(request.args.get('video'))
+    if video_id:
+        return _render_video_page(lang, video_id, zh_script)
+    return render_template(f'index-{lang}.html', transcript=[], transcript_source=None, video_id=None, current_index=0, lang=lang, zh_script=zh_script, logged_in_user=session.get('user'), transcript_error=None)
 
 @app.route('/transcript/<lang>', methods=['POST'])
 def transcript(lang):
     if lang not in SUPPORTED_LANGS:
         lang = 'en'
     zh_script = _get_zh_script()
-    video_url = request.form.get('video_url', '')
-    video_id = get_video_id_from_url(video_url)
+    video_id = _extract_video_id_param(request.form.get('video_url', ''))
     if video_id:
-        raw_data, source_tag, err_kind = get_transcript(video_id, lang)
-        if raw_data:
-            final_list = []
-            for raw_item in raw_data:
-                txt = raw_item.get('text', '').strip()
-                if not txt:
-                    continue
-                entry = {
-                    'start': raw_item.get('start', 0),
-                    'duration': raw_item.get('duration', 3),
-                    'video_url': f"https://www.youtube.com/embed/{video_id}?start={int(raw_item.get('start', 0))}",
-                    'text': txt
-                }
-                if lang == 'zh':
-                    entry['text_hans'] = zhconv.convert(txt, 'zh-cn')
-                    entry['text_hant'] = zhconv.convert(txt, 'zh-tw')
-                    entry['text'] = entry['text_hant'] if zh_script == 'hant' else entry['text_hans']
-                    entry['pinyin'] = to_pinyin_line(entry['text_hans'])
-                final_list.append(entry)
-            if final_list:
-                return render_template(f'index-{lang}.html', transcript=final_list, transcript_source=source_tag, video_id=video_id, current_index=0, lang=lang, zh_script=zh_script, logged_in_user=session.get('user'), transcript_error=None)
-        error_by_kind = {
-            'rate_limited': {
-                'en': 'YouTube temporarily blocked captions from this server IP and no synced lyrics fallback was found for this video. Try another video or song.',
-                'es': 'YouTube bloqueó temporalmente los subtítulos desde la IP del servidor y este video no tuvo letras sincronizadas de respaldo. Prueba otra canción o video.',
-                'fr': 'YouTube a temporairement bloqué les sous-titres depuis l\'IP du serveur et aucune parole synchronisée n\'a été trouvée. Essayez une autre vidéo ou chanson.',
-                'zh': 'YouTube 暂时限制了服务器 IP 的字幕请求，且该视频未找到同步歌词备份，请尝试其他歌曲或视频。'
-            },
-            'disabled': {
-                'en': 'No subtitles or speech could be extracted for this video. Try another captioned video or music track.',
-                'es': 'No se encontraron subtítulos ni voz clara en este video. Prueba con otro video o canción.',
-                'fr': 'Aucun sous-titre ni dialogue exploitable trouvé pour cette vidéo.',
-                'zh': '未能提取到该视频的字幕或清晰人声，请换一个视频或歌曲重试。'
-            },
-            'not_found': {
-                'en': 'No transcript is available for this video. Try another captioned YouTube video.',
-                'es': 'No hay transcripción disponible para este video. Prueba con otro video de YouTube.',
-                'fr': 'Aucune transcription disponible pour cette vidéo. Essayez une autre vidéo YouTube.',
-                'zh': '该视频暂无可用字幕，请尝试其他 YouTube 视频。'
-            }
-        }
-        msg = error_by_kind.get(err_kind or 'not_found', error_by_kind['not_found'])[lang]
-        return render_template(f'index-{lang}.html', transcript=[], transcript_source=None, video_id=None, current_index=0, lang=lang, zh_script=zh_script, logged_in_user=session.get('user'), transcript_error=msg)
+        return _render_video_page(lang, video_id, zh_script)
     invalid_messages = {
         'en': 'Please enter a valid YouTube link.',
         'es': 'Por favor ingresa un enlace de YouTube válido.',

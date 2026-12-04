@@ -28,6 +28,7 @@
 ## 📂 Repository Structure
 
 * **`game-source/`**: Main Flask web application, Vercel config (`vercel.json`, `app.py`), Turso DB adapter, templates, and static assets.
+* **`chrome-extension/`**: Lightweight Manifest V3 Chrome extension to send YouTube captions straight from the user's browser to MeowLang (bypasses cloud IP blocks).
 * **`web-landing/`**: Multi-language desktop edition landing site (`en`, `es`, `fr`, `zh`).
 
 ---

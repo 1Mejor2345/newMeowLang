@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "MeowLang — YouTube a Práctica",
+  "version": "1.0.0",
+  "description": "Envía subtítulos desde tu pestaña de YouTube directo a MeowLang sin bloqueos de IP.",
+  "permissions": [
+    "tabs",
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "https://meow-lang.vercel.app/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Practicar este video en MeowLang",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  }
+}
