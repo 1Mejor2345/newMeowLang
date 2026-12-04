@@ -789,10 +789,50 @@ def _parse_lrc(synced_lyrics, total_duration=0):
         items.append({'start': row['start'], 'duration': dur, 'text': row['text']})
     return items
 
+_TITLE_NOISE_RE = re.compile(
+    r'\(.*?\)|\[.*?\]|Official\s+Music\s+Video|Music\s+Video|Official\s+Video|Official\s+Audio|'
+    r'Official|MV|HD|4K|Lyrics?|字幕版?|完整版?|高畫質|動態歌詞|純享版|官方版?',
+    flags=re.I,
+)
+
 def _tokens_norm(s):
-    return set(re.findall(r'[\u4e00-\u9fff]+|[a-z0-9]+', (s or '').lower()))
+    """Extract normalized lowercase alphanumeric and Simplified CJK tokens for matching."""
+    raw = (s or '').lower()
+    toks = set()
+    for text in (raw, zhconv.convert(raw, 'zh-cn')):
+        toks.update(re.findall(r'[\u4e00-\u9fff]+|[a-z0-9]+', text))
+    return toks
+
+def _build_lrclib_queries(title, clean_title):
+    """Generate ordered LRCLIB search parameter dicts from dash-split and CJK-bracketed titles."""
+    queries = []
+    if re.search(r'\s[-–—]\s', clean_title):
+        parts = re.split(r'\s[-–—]\s', clean_title, maxsplit=1)
+        queries.append({'track_name': parts[1].strip(), 'artist_name': parts[0].strip()})
+        queries.append({'track_name': parts[0].strip(), 'artist_name': parts[1].strip()})
+
+    bracket_tracks = [
+        re.sub(r'\s+', ' ', _TITLE_NOISE_RE.sub(' ', raw_b)).strip()
+        for raw_b in re.findall(r'[【《「]([^】》」]+)[】》」]', title)
+    ]
+    bracket_tracks = [b for b in bracket_tracks if b]
+    if bracket_tracks:
+        outside = re.sub(r'[【《「][^】》」]*[】》」]', ' ', title)
+        outside_clean = re.sub(r'\s+', ' ', _TITLE_NOISE_RE.sub(' ', outside)).strip()
+        for track_q in bracket_tracks:
+            if outside_clean:
+                queries.append({'track_name': track_q, 'artist_name': outside_clean})
+                cjk_artist = re.findall(r'[\u4e00-\u9fff]{2,}', outside_clean)
+                if cjk_artist and cjk_artist[0] != outside_clean:
+                    queries.append({'track_name': track_q, 'artist_name': cjk_artist[0]})
+            queries.append({'track_name': track_q})
+
+    if clean_title:
+        queries.append({'q': clean_title})
+    return queries
 
 def fetch_lrclib_transcript(video_id, target_lang):
+    """Fetch synced song lyrics from LRCLIB matching normalized title, channel, and duration."""
     meta = fetch_youtube_metadata(video_id)
     title = meta.get('title', '')
     channel = meta.get('channel', '')
@@ -800,18 +840,15 @@ def fetch_lrclib_transcript(video_id, target_lang):
     if not title or title == 'Video Desconocido' or vid_dur > 600:
         return [], None
 
-    clean_title = re.sub(r'\(.*?\)|\[.*?\]|【.*?】|Official|MV|HD|Lyrics?|字幕版?|完整版|高畫質', ' ', title, flags=re.I)
-    clean_title = re.sub(r'\s+', ' ', clean_title).strip()
-
-    queries = []
-    if re.search(r'\s[-–—]\s', clean_title):
-        parts = re.split(r'\s[-–—]\s', clean_title, maxsplit=1)
-        queries.append({'track_name': parts[1].strip(), 'artist_name': parts[0].strip()})
-        queries.append({'track_name': parts[0].strip(), 'artist_name': parts[1].strip()})
-    queries.append({'q': clean_title})
+    unbracketed = re.sub(r'[【】《》「」]', ' ', title)
+    clean_title = re.sub(r'\s+', ' ', _TITLE_NOISE_RE.sub(' ', unbracketed)).strip()
+    queries = _build_lrclib_queries(title, clean_title)
 
     title_lower = title.lower()
+    title_cn = zhconv.convert(title_lower, 'zh-cn')
+    title_toks = _tokens_norm(clean_title + ' ' + channel)
     is_cover_or_bilingual = any(k in title_lower for k in ('cover', 'chinese/english', 'eng/chn', 'english version', 'remix'))
+    short_fallback = None
 
     try:
         for params in queries:
@@ -830,9 +867,10 @@ def fetch_lrclib_transcript(video_id, target_lang):
                     continue
                 artist_l = (item.get('artistName') or '').lower()
                 track_l = (item.get('trackName') or '').lower()
-                title_toks = _tokens_norm(clean_title + ' ' + channel)
-                artist_ok = (artist_l and artist_l in title_lower) or bool(_tokens_norm(artist_l) & title_toks)
-                track_ok = (track_l and track_l in title_lower) or bool(_tokens_norm(track_l) & title_toks)
+                artist_cn = zhconv.convert(artist_l, 'zh-cn')
+                track_cn = zhconv.convert(track_l, 'zh-cn')
+                artist_ok = (artist_l and (artist_l in title_lower or artist_cn in title_cn)) or bool(_tokens_norm(artist_l) & title_toks)
+                track_ok = (track_l and (track_l in title_lower or track_cn in title_cn)) or bool(_tokens_norm(track_l) & title_toks)
                 if is_cover_or_bilingual and artist_l and artist_l not in title_lower:
                     continue
                 if artist_ok and track_ok:
@@ -840,7 +878,12 @@ def fetch_lrclib_transcript(video_id, target_lang):
                     if target_lang == 'zh' and not any(_CJK_CHAR_RE.search(x['text']) for x in parsed):
                         continue
                     if parsed:
-                        return parsed, 'Lyrics'
+                        if vid_dur > 0 or lrc_dur >= 90:
+                            return parsed, 'Lyrics'
+                        if short_fallback is None:
+                            short_fallback = parsed
+        if short_fallback:
+            return short_fallback, 'Lyrics'
     except Exception as e:
         logging.warning(f"LRCLIB lookup failed: {e}")
     return [], None
@@ -1076,10 +1119,10 @@ def transcript(lang):
                 return render_template(f'index-{lang}.html', transcript=final_list, transcript_source=source_tag, video_id=video_id, current_index=0, lang=lang, zh_script=zh_script, logged_in_user=session.get('user'), transcript_error=None)
         error_by_kind = {
             'rate_limited': {
-                'en': 'YouTube temporarily blocked subtitle translation from this IP and audio extraction could not run. Try another video.',
-                'es': 'YouTube bloqueó temporalmente la traducción desde esta IP y no se pudo extraer audio. Prueba otro video.',
-                'fr': 'YouTube a temporairement bloqué la traduction et l\'extraction audio a échoué. Essayez une autre vidéo.',
-                'zh': 'YouTube 暂时限制了该 IP 请求且无法提取音频，请尝试其他视频。'
+                'en': 'YouTube temporarily blocked captions from this server IP and no synced lyrics fallback was found for this video. Try another video or song.',
+                'es': 'YouTube bloqueó temporalmente los subtítulos desde la IP del servidor y este video no tuvo letras sincronizadas de respaldo. Prueba otra canción o video.',
+                'fr': 'YouTube a temporairement bloqué les sous-titres depuis l\'IP du serveur et aucune parole synchronisée n\'a été trouvée. Essayez une autre vidéo ou chanson.',
+                'zh': 'YouTube 暂时限制了服务器 IP 的字幕请求，且该视频未找到同步歌词备份，请尝试其他歌曲或视频。'
             },
             'disabled': {
                 'en': 'No subtitles or speech could be extracted for this video. Try another captioned video or music track.',
