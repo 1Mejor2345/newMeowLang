@@ -1,0 +1,11 @@
+Flask==3.1.2
+Werkzeug==3.1.5
+Jinja2==3.1.6
+MarkupSafe==3.0.3
+itsdangerous==2.2.0
+blinker==1.9.0
+click==8.3.1
+requests==2.32.5
+youtube-transcript-api==1.2.4
+zhconv==1.4.3
+pypinyin==0.55.0

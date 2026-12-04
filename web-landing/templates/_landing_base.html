@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="{{ 'zh-CN' if lang == 'zh' else lang }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ t.page_title }}</title>
+  <meta name="description" content="{{ t.meta_description }}">
+
+  <meta property="og:title" content="{{ t.og_title }}">
+  <meta property="og:description" content="{{ t.og_description }}">
+  <meta property="og:image" content="https://meow-lang.uc.r.appspot.com/static/resources/create.webp">
+  <meta property="og:url" content="https://meow-lang.uc.r.appspot.com/{{ lang }}">
+  <meta property="og:type" content="website">
+
+  <link rel="alternate" hreflang="en" href="https://meow-lang.uc.r.appspot.com/en">
+  <link rel="alternate" hreflang="es" href="https://meow-lang.uc.r.appspot.com/es">
+  <link rel="alternate" hreflang="fr" href="https://meow-lang.uc.r.appspot.com/fr">
+  <link rel="alternate" hreflang="zh" href="https://meow-lang.uc.r.appspot.com/zh">
+  <link rel="alternate" hreflang="x-default" href="https://meow-lang.uc.r.appspot.com/">
+  <link rel="canonical" href="https://meow-lang.uc.r.appspot.com/{{ lang }}">
+
+  <link rel="icon" href="{{ url_for('static', filename='resources/idle.ico') }}" type="image/x-icon">
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Meow Lang",
+    "operatingSystem": "Windows 10, Windows 11",
+    "applicationCategory": "EducationalGame",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "description": {{ t.ld_description | tojson }}
+  }
+  </script>
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">{{ t.skip_to_content }}</a>
+
+  <header class="site-header" style="background-image: url('/static/resources/{{ lang }}-background-header.webp');">
+    <div class="hero-inner">
+      <h1 class="hero-title">
+        <span>{{ t.hero_title }}</span>
+        <img src="{{ url_for('static', filename='resources/paw.webp') }}" class="paw-image" alt="" width="40" height="40">
+      </h1>
+      <p class="hero-tagline">{{ t.hero_tagline }}</p>
+    </div>
+  </header>
+
+  <nav class="lang-nav" aria-label="{{ t.nav_lang_label }}">
+    <ul>
+      <li><a href="/en" {% if lang == 'en' %}aria-current="page"{% endif %}>English</a></li>
+      <li><a href="/es" {% if lang == 'es' %}aria-current="page"{% endif %}>Español</a></li>
+      <li><a href="/fr" {% if lang == 'fr' %}aria-current="page"{% endif %}>Français</a></li>
+      <li><a href="/zh" {% if lang == 'zh' %}aria-current="page"{% endif %}>中文</a></li>
+    </ul>
+  </nav>
+
+  <main id="main-content" class="page-main">
+    <div class="landing-grid">
+      <section class="box-panel download-panel" aria-labelledby="app-name">
+        <img src="{{ url_for('static', filename='resources/paw.webp') }}" class="brand-avatar" alt="{{ t.logo_alt }}" width="96" height="96">
+        <h2 id="app-name" class="brand-wordmark">Meow Lang</h2>
+        <p class="version-badge">{{ t.edition }}</p>
+        <p class="download-sub">{{ t.desktop_summary }}</p>
+
+        <a href="/download" class="download-btn" title="{{ t.download_title }}">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span>{{ t.download_cta }}</span>
+        </a>
+
+        <div class="compat-note">{{ t.compat_text }}</div>
+      </section>
+
+      <div class="box-panel">
+        <section aria-labelledby="why-title">
+          <h2 id="why-title" class="panel-heading">{{ t.why_title }}</h2>
+          <ul class="features-ul">
+            <li>
+              <svg aria-hidden="true" class="feat-svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+              <div>
+                <strong>{{ t.feat_1_title }}</strong>
+                <span>{{ t.feat_1_desc }}</span>
+              </div>
+            </li>
+            <li>
+              <svg aria-hidden="true" class="feat-svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+              <div>
+                <strong>{{ t.feat_2_title }}</strong>
+                <span>{{ t.feat_2_desc }}</span>
+              </div>
+            </li>
+            <li>
+              <img src="{{ url_for('static', filename='resources/angrycat.webp') }}" alt="" width="28" height="28">
+              <div>
+                <strong>{{ t.feat_3_title }}</strong>
+                <span>{{ t.feat_3_desc }}</span>
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        <section class="install-section" aria-labelledby="install-title">
+          <h2 id="install-title" class="panel-heading">{{ t.install_title }}</h2>
+          <ol class="install-list">
+            <li><strong>{{ t.step_1_bold }}</strong> {{ t.step_1_rest }}</li>
+            <li><strong>{{ t.step_2_bold }}</strong> {{ t.step_2_rest }}</li>
+            <li>{{ t.step_3_prefix }} <strong>MeowLang.exe</strong>.</li>
+          </ol>
+          <div class="smartscreen-note">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 2px;">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+            <div>
+              <strong>{{ t.smartscreen_title }}</strong><br>
+              {{ t.smartscreen_body }}
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer" id="site-footer">
+    <div class="footer-content" id="footer-content">
+      <p>&copy; 2026 José Luis Paladines Sánchez</p>
+      <p>{{ t.footer_degree }}</p>
+      <p><a href="mailto:josepala@espol.edu.ec">josepala@espol.edu.ec</a></p>
+    </div>
+    <button type="button" id="pet" class="pet-button" aria-label="{{ t.pet_aria }}">
+      <img id="pet-sprite" src="/static/resources/idle.webp" alt="" width="56" height="56">
+    </button>
+  </footer>
+
+  <script src="{{ url_for('static', filename='resources/app.js') }}" defer></script>
+</body>
+</html>

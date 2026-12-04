@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="{{ 'zh-CN' if (lang == 'zh' and zh_script != 'hant') else ('zh-TW' if lang == 'zh' else lang) }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="google-site-verification" content="GPKwY9kKQjqGO3W5ejytu-RD5Cyq0p2MBieYFL3ZJhk">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="{{ t.meta_description }}">
+  <title>{{ t.page_title }}</title>
+  <link rel="canonical" href="https://learn-typing-online.uc.r.appspot.com/">
+  <link rel="icon" href="{{ url_for('static', filename='resources/idle.ico') }}" type="image/x-icon">
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  {% if lang == 'en' %}
+  <script src="{{ url_for('static', filename='resources/pronouncing-browser.js') }}" defer></script>
+  {% endif %}
+</head>
+<body class="{% if transcript %}has-studio{% endif %}">
+  <a href="#main-content" class="skip-link visually-hidden">{{ t.skip_to_content }}</a>
+
+  <header class="site-header" style="background-image: url('/static/resources/{{ lang }}-background-header.webp');">
+    <div class="hero-inner">
+      <h1 class="hero-title">
+        <span>{{ t.hero_heading }}</span>
+        <img src="{{ url_for('static', filename='resources/paw.webp') }}" class="paw-image" alt="" width="36" height="36">
+      </h1>
+      <p class="hero-tagline">{{ t.hero_tagline }}</p>
+    </div>
+  </header>
+
+  <div class="top-bar">
+    <div class="top-bar-inner">
+      <div class="top-bar-left">
+        {% if logged_in_user %}
+          <div class="user-pill">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span>{{ t.welcome_prefix }} {{ logged_in_user }}</span>
+          </div>
+        {% endif %}
+      </div>
+
+      <nav class="lang-nav" aria-label="{{ t.nav_lang_label }}">
+        <ul>
+          <li><a href="/en" {% if lang == 'en' %}aria-current="page"{% endif %}>English</a></li>
+          <li><a href="/es" {% if lang == 'es' %}aria-current="page"{% endif %}>Español</a></li>
+          <li><a href="/fr" {% if lang == 'fr' %}aria-current="page"{% endif %}>Français</a></li>
+          <li><a href="/zh" {% if lang == 'zh' %}aria-current="page"{% endif %}>中文</a></li>
+        </ul>
+      </nav>
+
+      <div class="account-bar">
+        <div class="button-group">
+          {% if logged_in_user %}
+            <a class="btn btn-danger btn-sm" href="/logout?lang={{ lang }}">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              <span>{{ t.logout }}</span>
+            </a>
+          {% else %}
+            <button type="button" class="btn btn-sm" data-open-dialog="loginModal">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+              <span>{{ t.login }}</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" data-open-dialog="createAccountModal">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+              <span>{{ t.create_account }}</span>
+            </button>
+          {% endif %}
+          <button type="button" class="btn btn-secondary btn-sm" data-open-dialog="leaderboardModal">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+            <span>{{ t.leaderboard }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=True) %}
+    {% if messages %}
+      <ul class="flash-messages" role="status" aria-live="polite">
+        {% for category, message in messages %}
+          <li class="alert alert-{{ category }}">{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  {% endwith %}
+
+  <main id="main-content" class="page-main">
+    {% if transcript_error %}
+      <div class="alert alert-danger" role="alert">{{ transcript_error }}</div>
+    {% endif %}
+
+    {% if transcript %}
+      <!-- Active Game: Practice Studio FIRST & sized to fit a single viewport cleanly -->
+      <section id="studio-section" class="panel-card studio-card" aria-label="{{ t.studio_label }}">
+        <div class="studio-media-col">
+          <div id="video-section">
+            <div id="player"></div>
+          </div>
+          <div id="player-embed-notice" class="alert alert-warn hidden" role="status" aria-live="polite">
+            <span id="player-embed-text"></span>
+            <a id="player-yt-link" class="btn btn-secondary btn-sm" href="https://www.youtube.com/watch?v={{ video_id }}" target="_blank" rel="noopener noreferrer">{{ t.watch_on_yt }}</a>
+          </div>
+
+          <div id="button-section" class="controls-toolbar" role="group" aria-label="{{ t.player_controls_label }}">
+            <button type="button" id="play-pause-button" class="btn btn-sm" data-playing="false">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <span id="play-pause-label">{{ t.play }}</span>
+            </button>
+            <button type="button" id="repeat-button" class="btn btn-secondary btn-sm" title="{{ t.repeat }}">
+              <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+              <span>{{ t.repeat }}</span>
+            </button>
+            <button type="button" id="next-button" class="btn btn-secondary btn-sm" title="{{ t.next_transcript }}">
+              <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+              <span>{{ t.next_transcript }}</span>
+            </button>
+            <button type="button" id="speed-button" class="btn btn-secondary btn-sm">{{ t.speed_prefix }}: 1x</button>
+          </div>
+        </div>
+
+        <div class="studio-practice-col">
+          <div class="mode-game-row">
+            <div id="transcription-mode-buttons" class="segmented-group" role="group" aria-label="{{ t.mode_controls_label }}">
+              <button type="button" id="easy-mode-button" class="btn btn-mode btn-sm" aria-pressed="true">{{ t.easy_mode_short }}</button>
+              <button type="button" id="hard-mode-button" class="btn btn-mode btn-sm" aria-pressed="false">{{ t.hard_mode_short }}</button>
+            </div>
+
+            {% if lang == 'zh' %}
+            <div id="zh-script-switch" class="segmented-group" role="group" aria-label="{{ t.zh_script_label }}">
+              <button type="button" class="btn btn-mode btn-sm" data-zh-script="hans" aria-pressed="{{ 'false' if zh_script == 'hant' else 'true' }}">简体</button>
+              <button type="button" class="btn btn-mode btn-sm" data-zh-script="hant" aria-pressed="{{ 'true' if zh_script == 'hant' else 'false' }}">繁體</button>
+            </div>
+            {% endif %}
+
+            <button type="button" id="start-game-button" class="btn btn-accent btn-sm" data-active="false">{{ t.start_game }}</button>
+            <div id="score-display" class="hidden" aria-live="polite">
+              <span>{{ t.score_label }}:</span> <span id="score">0/0</span>
+            </div>
+          </div>
+
+          <div id="transcriptDisplay">
+            <div class="transcript-header-row">
+              <h2 id="transcription" class="sub-heading">{{ t.transcription_title }}</h2>
+              <div class="transcript-badges">
+                {% if transcript_source %}
+                  <span class="source-badge">{{ transcript_source }}</span>
+                {% endif %}
+                <span id="line-progress" class="line-progress" aria-live="polite">1 / {{ transcript|length }}</span>
+              </div>
+            </div>
+            <p id="current-transcript"></p>
+            {% if lang in ('en', 'zh') %}
+              <p id="ipa-text" class="ipa-box hidden" aria-label="{{ 'Pinyin pronunciation' if lang == 'zh' else 'IPA pronunciation' }}"></p>
+            {% endif %}
+          </div>
+
+          <div id="user-input-section">
+            {% if t.special_chars %}
+              <div id="special-characters" class="special-characters" role="group" aria-label="{{ t.special_chars_label }}">
+                {% for ch in t.special_chars %}
+                  <button type="button" class="char-btn" data-char="{{ ch }}">{{ ch }}</button>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            <div class="field compact-field">
+              <label for="user-input" class="visually-hidden">{{ t.input_label }}</label>
+              <input
+                type="text"
+                id="user-input"
+                enterkeyhint="done"
+                placeholder="{{ t.input_placeholder }}"
+                autocomplete="off"
+              >
+            </div>
+
+            <div class="practice-actions">
+              <button type="button" id="check-button" class="btn btn-sm">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>{{ t.check_btn }}</span>
+              </button>
+              <button type="button" id="mic-button" class="btn btn-secondary btn-sm" aria-pressed="false">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                <span id="mic-label">{{ t.mic_idle }}</span>
+              </button>
+              {% if lang in ('en', 'zh') and t.show_ipa %}
+                <label class="ipa-toggle" for="ipa-checkbox">
+                  <input type="checkbox" id="ipa-checkbox">
+                  <span>{{ t.show_ipa }}</span>
+                </label>
+              {% endif %}
+            </div>
+            <p id="mic-status" class="field-hint mic-status hidden" role="status" aria-live="polite"></p>
+          </div>
+
+          <div id="feedback-section" aria-live="polite" aria-atomic="false">
+            <p id="result">{{ t.feedback_placeholder }}</p>
+            <p id="status"></p>
+            <p id="correct-sentence"></p>
+          </div>
+
+          <div id="stars-container" class="hidden" aria-hidden="true"></div>
+          <audio id="successSound" src="/static/resources/stars-correct.mp3" preload="none"></audio>
+          <audio id="abortGameSound" src="/static/resources/perdiste.mp3" preload="none"></audio>
+          <audio id="incorrectSound" src="/static/resources/incorrect.mp3" preload="none"></audio>
+          <audio id="winSound" src="/static/resources/ganaste.mp3" preload="none"></audio>
+        </div>
+      </section>
+
+      <!-- Secondary bar below Studio: Load another video & collapsed How it works -->
+      <section id="load-video-section" class="panel-card loader-card is-compact" aria-labelledby="youtube-videos">
+        <search>
+          <form id="load-video-form" action="/transcript/{{ lang }}" method="post">
+            {% if lang == 'zh' %}
+              <input type="hidden" name="script" id="zh-script-input" value="{{ zh_script }}">
+            {% endif %}
+            <div class="field">
+              <label for="video-url" id="youtube-videos">{{ t.video_url_label }}</label>
+              <div class="url-form-row">
+                <input
+                  type="text"
+                  id="video-url"
+                  name="video_url"
+                  inputmode="url"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  enterkeyhint="go"
+                  placeholder="{{ t.video_url_placeholder }}"
+                  required
+                >
+                <button type="submit" class="btn btn-sm" id="load-video-button">{{ t.load_video_btn }}</button>
+              </div>
+            </div>
+          </form>
+        </search>
+      </section>
+
+      <section class="panel-card guide-card is-wide" aria-label="{{ t.how_it_works_title }}">
+        <details>
+          <summary class="guide-summary">{{ t.how_it_works_title }}</summary>
+          <div id="instructions" class="guide-body">
+            <ol class="instructions-list">
+              <li>{{ t.step_1 }}</li>
+              <li>
+                {{ t.step_2 }}
+                <ul>
+                  <li>{{ t.step_2_sub }}</li>
+                </ul>
+              </li>
+              <li>
+                {{ t.step_3 }}
+                <ul>
+                  <li><strong>{{ t.easy_mode_label }}:</strong> {{ t.easy_mode_desc }}</li>
+                  <li><strong>{{ t.hard_mode_label }}:</strong> {{ t.hard_mode_desc }}</li>
+                </ul>
+              </li>
+              <li>{{ t.step_4 }}</li>
+              <li>{{ t.step_5 }}</li>
+              <li>{{ t.step_6 }}</li>
+            </ol>
+          </div>
+        </details>
+      </section>
+
+    {% else %}
+      <!-- Home (No video yet): 1. How it works (left-aligned + separated warm header) -> 2. Load Video -->
+      <section id="how-it-works-section" class="panel-card card-panel home-guide" aria-labelledby="youtube-search">
+        <div class="card-header">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <h2 id="youtube-search" class="card-header-title">{{ t.how_it_works_title }}</h2>
+        </div>
+        <div id="instructions" class="card-body guide-body-left">
+          <p class="guide-intro">{{ t.how_intro }}</p>
+          <ol class="instructions-list">
+            <li>{{ t.step_1 }}</li>
+            <li>
+              {{ t.step_2 }}
+              <ul>
+                <li>{{ t.step_2_sub }}</li>
+              </ul>
+            </li>
+            <li>
+              {{ t.step_3 }}
+              <ul>
+                <li><strong>{{ t.easy_mode_label }}:</strong> {{ t.easy_mode_desc }}</li>
+                <li><strong>{{ t.hard_mode_label }}:</strong> {{ t.hard_mode_desc }}</li>
+              </ul>
+            </li>
+            <li>{{ t.step_4 }}</li>
+            <li>{{ t.step_5 }}</li>
+            <li>{{ t.step_6 }}</li>
+          </ol>
+          <p class="guide-cta-note">{{ t.ready_cta_note }}</p>
+          <div id="button-container" class="guide-cta-row">
+            <a href="#load-video-section" class="btn btn-danger" id="ready-button">{{ t.ready_btn }}</a>
+          </div>
+        </div>
+      </section>
+
+      <section id="load-video-section" class="panel-card card-panel loader-card" aria-labelledby="youtube-videos">
+        <div class="card-header">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <h2 id="youtube-videos" class="card-header-title">{{ t.load_section_title }}</h2>
+        </div>
+        <div class="card-body">
+          <p class="lead-note">{{ t.load_section_desc }}</p>
+          <search>
+            <form id="load-video-form" action="/transcript/{{ lang }}" method="post">
+              {% if lang == 'zh' %}
+                <div class="field">
+                  <span class="field-label-text">{{ t.zh_script_label }}</span>
+                  <div class="zh-home-script" role="group" aria-label="{{ t.zh_script_label }}">
+                    <label class="script-radio">
+                      <input type="radio" name="script" value="hans" {% if zh_script != 'hant' %}checked{% endif %}>
+                      <span>简体中文</span>
+                    </label>
+                    <label class="script-radio">
+                      <input type="radio" name="script" value="hant" {% if zh_script == 'hant' %}checked{% endif %}>
+                      <span>繁體中文</span>
+                    </label>
+                  </div>
+                </div>
+              {% endif %}
+              <div class="field">
+                <label for="video-url">{{ t.video_url_label }}</label>
+                <div class="url-form-row">
+                  <input
+                    type="text"
+                    id="video-url"
+                    name="video_url"
+                    inputmode="url"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    enterkeyhint="go"
+                    placeholder="{{ t.video_url_placeholder }}"
+                    required
+                  >
+                  <button type="submit" class="btn" id="load-video-button">{{ t.load_video_btn }}</button>
+                </div>
+              </div>
+            </form>
+          </search>
+        </div>
+      </section>
+    {% endif %}
+  </main>
+
+  <footer class="site-footer" id="site-footer">
+    <div class="footer-content" id="footer-content">
+      <p>&copy; 2026 José Luis Paladines Sánchez</p>
+      <p>{{ t.footer_degree }}</p>
+      <p><a href="mailto:joseluispaladinessanchez@gmail.com">joseluispaladinessanchez@gmail.com</a></p>
+    </div>
+    <button type="button" id="pet" class="pet-button" aria-label="{{ t.pet_aria }}">
+      <img id="pet-sprite" src="/static/resources/idle.webp" alt="" width="56" height="56">
+    </button>
+  </footer>
+
+  <!-- Login Native Modal -->
+  <dialog id="loginModal" class="meow-dialog" closedby="any" aria-labelledby="loginModalLabel">
+    <div class="dialog-header">
+      <h1 class="dialog-title" id="loginModalLabel">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+        <span>{{ t.login }}</span>
+      </h1>
+      <form method="dialog">
+        <button type="submit" class="btn btn-secondary btn-sm" aria-label="{{ t.close_label }}">&times;</button>
+      </form>
+    </div>
+    <div class="dialog-body">
+      <form id="loginForm" action="{{ url_for('auth.login') }}" method="post">
+        <input type="hidden" name="lang" value="{{ lang }}">
+        <div class="field">
+          <label for="loginUsername">{{ t.username_label }}</label>
+          <input
+            type="text"
+            id="loginUsername"
+            name="loginUsername"
+            autocomplete="username"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            enterkeyhint="next"
+            required
+            autofocus
+          >
+        </div>
+        <div class="field">
+          <label for="loginPassword">{{ t.password_label }}</label>
+          <div class="password-row">
+            <input
+              type="password"
+              id="loginPassword"
+              name="loginPassword"
+              autocomplete="current-password"
+              enterkeyhint="done"
+              required
+            >
+            <button type="button" class="btn btn-secondary" data-toggle-password="loginPassword" aria-pressed="false">{{ t.show_pwd }}</button>
+          </div>
+        </div>
+        <button type="submit" class="btn">{{ t.login }}</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Create Account Native Modal -->
+  <dialog id="createAccountModal" class="meow-dialog" closedby="any" aria-labelledby="createAccountModalLabel">
+    <div class="dialog-header">
+      <h1 class="dialog-title" id="createAccountModalLabel">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+        <span>{{ t.create_account }}</span>
+      </h1>
+      <form method="dialog">
+        <button type="submit" class="btn btn-secondary btn-sm" aria-label="{{ t.close_label }}">&times;</button>
+      </form>
+    </div>
+    <div class="dialog-body">
+      <form id="createAccountForm" action="{{ url_for('auth.create_account') }}" method="post">
+        <input type="hidden" name="lang" value="{{ lang }}">
+        <div class="field">
+          <label for="accountEmail">{{ t.email_label }}</label>
+          <input
+            type="email"
+            id="accountEmail"
+            name="accountEmail"
+            autocomplete="email"
+            spellcheck="false"
+            enterkeyhint="next"
+            required
+            autofocus
+          >
+        </div>
+        <div class="field">
+          <label for="accountUsername">{{ t.username_label }}</label>
+          <input
+            type="text"
+            id="accountUsername"
+            name="accountUsername"
+            autocomplete="username"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            enterkeyhint="next"
+            required
+          >
+        </div>
+        <div class="field">
+          <label for="accountPassword">{{ t.password_label }}</label>
+          <div class="password-row">
+            <input
+              type="password"
+              id="accountPassword"
+              name="accountPassword"
+              autocomplete="new-password"
+              enterkeyhint="done"
+              required
+            >
+            <button type="button" class="btn btn-secondary" data-toggle-password="accountPassword" aria-pressed="false">{{ t.show_pwd }}</button>
+          </div>
+        </div>
+        <button type="submit" class="btn">{{ t.create_account }}</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Leaderboard Native Modal -->
+  <dialog id="leaderboardModal" class="meow-dialog meow-dialog-wide" closedby="any" aria-labelledby="leaderboardModalLabel">
+    <div class="dialog-header">
+      <h1 class="dialog-title" id="leaderboardModalLabel">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+        <span>{{ t.leaderboard }}</span>
+      </h1>
+      <form method="dialog">
+        <button type="submit" class="btn btn-secondary btn-sm" aria-label="{{ t.close_label }}">&times;</button>
+      </form>
+    </div>
+    <div class="dialog-body">
+      <div class="leaderboard-top">
+        <search>
+          <div class="field">
+            <label for="usernameFilter">{{ t.filter_user_label }}</label>
+            <input list="usernames" id="usernameFilter" placeholder="{{ t.filter_user_placeholder }}">
+            <datalist id="usernames"></datalist>
+          </div>
+          <div class="field">
+            <label for="videoFilter">{{ t.filter_video_label }}</label>
+            <input list="youtubeLinks" id="videoFilter" placeholder="{{ t.filter_video_placeholder }}">
+            <datalist id="youtubeLinks"></datalist>
+          </div>
+        </search>
+        <div class="preview-box">
+          <p class="sub-heading" style="font-size: 0.92rem;">{{ t.video_preview_label }}</p>
+          <iframe id="videoPreview" title="{{ t.video_preview_label }}" src="" allowfullscreen></iframe>
+          <p id="copy-status" class="field-hint" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="leaderboardModalLabel" class="table-wrapper">
+        <table id="leaderboard">
+          <thead>
+            <tr>
+              <th scope="col">{{ t.col_rank }}</th>
+              <th scope="col">{{ t.col_user }}</th>
+              <th scope="col">{{ t.col_title }}</th>
+              <th scope="col">{{ t.col_link }}</th>
+              <th scope="col">{{ t.col_correct }}</th>
+              <th scope="col">{{ t.col_total }}</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    window.MEOW_CONFIG = {
+      lang: {{ lang | tojson }},
+      zhScript: {{ (zh_script or 'hans') | tojson }},
+      speechLang: {{ t.speech_lang | tojson }},
+      videoId: {{ video_id | tojson }},
+      transcripts: {{ transcript | tojson }},
+      i18n: {{ t.js_i18n | tojson }}
+    };
+  </script>
+  <script src="{{ url_for('static', filename='resources/app.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='resources/game.js') }}" defer></script>
+</body>
+</html>

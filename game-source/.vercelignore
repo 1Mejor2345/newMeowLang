@@ -1,0 +1,9 @@
+.venv
+__pycache__
+*.pyc
+.env
+.env.*
+meowlang_local.db
+requirements-local.txt
+app.yaml
+public

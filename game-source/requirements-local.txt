@@ -1,0 +1,11 @@
+-r requirements.txt
+faster-whisper>=1.2.1
+av>=11.0
+yt-dlp>=2026.2.4
+pillow>=11.0
+mysql-connector-python==9.6.0
+pyinstaller==6.19.0
+pyinstaller-hooks-contrib==2026.0
+altgraph==0.17.5
+pefile==2024.8.26
+pywin32-ctypes==0.2.3
