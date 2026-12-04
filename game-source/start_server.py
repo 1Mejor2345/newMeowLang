@@ -307,61 +307,92 @@ def get_db_connection():
 _TITLE_CACHE = {}
 _VIDEO_META_CACHE = {}
 
-def _get_yt_api_key():
-    return (os.environ.get('YT_API_KEY') or os.environ.get('YOUTUBE_API_KEY') or '').strip()
+_YT_WATCH_HEADERS = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+    'Accept-Language': 'en-US,en;q=0.9',
+}
 
 def _parse_iso_duration(iso_str):
+    """Parse an ISO-8601 duration string (e.g. PT4M25S) into integer seconds."""
     m = re.match(r'PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?', iso_str or '')
     if not m:
         return 0
     return int(m.group(1) or 0) * 3600 + int(m.group(2) or 0) * 60 + int(m.group(3) or 0)
 
+def _fetch_youtube_oembed(watch_url):
+    """Fetch video title and author name via YouTube's free, keyless oEmbed endpoint."""
+    try:
+        oembed = requests.get(
+            'https://www.youtube.com/oembed',
+            params={'url': watch_url, 'format': 'json'},
+            timeout=4,
+        )
+        if oembed.status_code == 200:
+            odata = oembed.json()
+            return (
+                (odata.get('title') or '').strip(),
+                (odata.get('author_name') or '').strip(),
+            )
+    except Exception as e:
+        logging.warning(f"oEmbed metadata fetch failed: {e}")
+    return '', ''
+
+def _fetch_youtube_watch_info(watch_url):
+    """Extract video duration (and backup title/channel) from public watch HTML without an API key."""
+    try:
+        resp = requests.get(watch_url, headers=_YT_WATCH_HEADERS, timeout=5)
+        if resp.status_code != 200:
+            return '', '', 0
+        body = resp.text
+        duration = 0
+        sec_match = re.search(r'"lengthSeconds"\s*:\s*"(\d+)"', body)
+        if sec_match:
+            duration = int(sec_match.group(1))
+        else:
+            iso_match = re.search(r'itemprop="duration"[^>]*content="(PT[^"]+)"', body)
+            if iso_match:
+                duration = _parse_iso_duration(iso_match.group(1))
+
+        title = ''
+        title_match = re.search(r'<meta\s+name="title"\s+content="([^"]+)"', body)
+        if title_match:
+            from html import unescape
+            title = unescape(title_match.group(1)).strip()
+
+        channel = ''
+        chan_match = re.search(r'"ownerChannelName"\s*:\s*"((?:[^"\\]|\\.)+)"', body)
+        if chan_match:
+            channel = json.loads(f'"{chan_match.group(1)}"').strip()
+
+        return title, channel, duration
+    except Exception as e:
+        logging.warning(f"Watch page metadata fetch failed: {e}")
+    return '', '', 0
+
 def fetch_youtube_metadata(video_id):
+    """Resolve YouTube video title, channel name, and duration in seconds without any API key."""
     if not video_id:
         return {'title': 'Video', 'channel': '', 'duration': 0}
     if video_id in _VIDEO_META_CACHE:
         return _VIDEO_META_CACHE[video_id]
-    api_key = _get_yt_api_key()
-    if api_key:
-        url = f"https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&id={video_id}&key={api_key}"
-        try:
-            response = requests.get(url, timeout=4)
-            data = response.json()
-            if data.get("items"):
-                item = data["items"][0]
-                snip = item.get("snippet", {})
-                dur = _parse_iso_duration(item.get("contentDetails", {}).get("duration", ""))
-                meta = {
-                    'title': snip.get('title', 'Video'),
-                    'channel': snip.get('channelTitle', ''),
-                    'duration': dur
-                }
-                _VIDEO_META_CACHE[video_id] = meta
-                _TITLE_CACHE[video_id] = meta['title']
-                return meta
-        except Exception as e:
-            logging.error(f"Error fetch metadata: {e}")
 
-    # Public no-key oEmbed fallback for video title and author
-    try:
-        oembed = requests.get(
-            'https://www.youtube.com/oembed',
-            params={'url': f'https://www.youtube.com/watch?v={video_id}', 'format': 'json'},
-            timeout=4
-        )
-        if oembed.status_code == 200:
-            odata = oembed.json()
-            meta = {
-                'title': odata.get('title', 'Video'),
-                'channel': odata.get('author_name', ''),
-                'duration': 0
-            }
-            _VIDEO_META_CACHE[video_id] = meta
-            _TITLE_CACHE[video_id] = meta['title']
-            return meta
-    except Exception as e:
-        logging.warning(f"oEmbed metadata fallback failed: {e}")
-    return {'title': 'Video Desconocido', 'channel': '', 'duration': 0}
+    watch_url = f'https://www.youtube.com/watch?v={video_id}'
+    title, channel = _fetch_youtube_oembed(watch_url)
+    page_title, page_channel, duration = _fetch_youtube_watch_info(watch_url)
+
+    resolved_title = title or page_title
+    resolved_channel = channel or page_channel
+    if not resolved_title:
+        return {'title': 'Video Desconocido', 'channel': resolved_channel, 'duration': duration}
+
+    meta = {
+        'title': resolved_title,
+        'channel': resolved_channel,
+        'duration': duration,
+    }
+    _VIDEO_META_CACHE[video_id] = meta
+    _TITLE_CACHE[video_id] = meta['title']
+    return meta
 
 # --- UTILIDADES DE VIDEO ---
 def fetch_youtube_title(video_id):
