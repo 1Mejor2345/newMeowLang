@@ -320,21 +320,22 @@ def _parse_iso_duration(iso_str):
     return int(m.group(1) or 0) * 3600 + int(m.group(2) or 0) * 60 + int(m.group(3) or 0)
 
 def _fetch_youtube_oembed(watch_url):
-    """Fetch video title and author name via YouTube's free, keyless oEmbed endpoint."""
-    try:
-        oembed = requests.get(
-            'https://www.youtube.com/oembed',
-            params={'url': watch_url, 'format': 'json'},
-            timeout=4,
-        )
-        if oembed.status_code == 200:
-            odata = oembed.json()
-            return (
-                (odata.get('title') or '').strip(),
-                (odata.get('author_name') or '').strip(),
-            )
-    except Exception as e:
-        logging.warning(f"oEmbed metadata fetch failed: {e}")
+    """Fetch video title and author name via public keyless oEmbed endpoints."""
+    endpoints = (
+        ('https://www.youtube.com/oembed', {'url': watch_url, 'format': 'json'}),
+        ('https://noembed.com/embed', {'url': watch_url}),
+    )
+    for endpoint, params in endpoints:
+        try:
+            oembed = requests.get(endpoint, params=params, timeout=4)
+            if oembed.status_code == 200:
+                odata = oembed.json()
+                title = (odata.get('title') or '').strip()
+                author = (odata.get('author_name') or '').strip()
+                if title:
+                    return title, author
+        except Exception as e:
+            logging.warning(f"oEmbed metadata fetch failed ({endpoint}): {e}")
     return '', ''
 
 def _fetch_youtube_watch_info(watch_url):
@@ -796,7 +797,7 @@ def fetch_lrclib_transcript(video_id, target_lang):
     title = meta.get('title', '')
     channel = meta.get('channel', '')
     vid_dur = meta.get('duration', 0) or 0
-    if not title or vid_dur <= 0 or vid_dur > 600:
+    if not title or title == 'Video Desconocido' or vid_dur > 600:
         return [], None
 
     clean_title = re.sub(r'\(.*?\)|\[.*?\]|【.*?】|Official|MV|HD|Lyrics?|字幕版?|完整版|高畫質', ' ', title, flags=re.I)
@@ -825,7 +826,7 @@ def fetch_lrclib_transcript(video_id, target_lang):
                 lrc_dur = float(item.get('duration') or 0)
                 if not synced or not lrc_dur:
                     continue
-                if abs(vid_dur - lrc_dur) > 10:
+                if lrc_dur > 600 or (vid_dur > 0 and abs(vid_dur - lrc_dur) > 10):
                     continue
                 artist_l = (item.get('artistName') or '').lower()
                 track_l = (item.get('trackName') or '').lower()
