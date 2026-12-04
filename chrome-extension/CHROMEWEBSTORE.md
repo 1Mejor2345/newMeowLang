@@ -45,11 +45,12 @@ Spanish (Español) / English
 
 | Asset | Dimensions | Status | Filename |
 |-------|-----------|--------|----------|
-| Store Icon [REQUIRED] | 128×128 PNG | ✅ Ready | `icons/icon-128.png` |
+| Store Icon [REQUIRED] | 128×128 PNG | ✅ Ready | `store-assets/icon-128.png` |
 | Toolbar Icons [REQUIRED] | 16×16 / 48×48 PNG | ✅ Ready | `icons/icon-16.png`, `icons/icon-48.png` |
-| Screenshot 1 [REQUIRED] | 1280×800 or 640×400 | ⬜ Capture before submit | Extension popup open on a YouTube video |
-| Screenshot 2 [RECOMMENDED] | 1280×800 or 640×400 | ⬜ Capture before submit | MeowLang practice studio opened from the extension |
-| Small Promo Tile [RECOMMENDED] | 440×280 | ⬜ Optional | — |
+| Screenshot 1 [REQUIRED] | 1280×800 PNG | ✅ Ready | `store-assets/screenshot-1-extension-popup.png` |
+| Screenshot 2 [RECOMMENDED] | 1280×800 PNG | ✅ Ready | `store-assets/screenshot-2-studio-es.png` |
+| Screenshot 3 [RECOMMENDED] | 1280×800 PNG | ✅ Ready | `store-assets/screenshot-3-studio-zh-pinyin.png` |
+| Small Promo Tile [RECOMMENDED] | 440×280 PNG | ✅ Ready | `store-assets/promo-tile-440x280.png` |
 
 ---
 
